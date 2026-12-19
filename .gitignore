@@ -1,0 +1,7 @@
+__pycache__/
+.venv/
+.env
+tickets.jsonl
+eval/results/
+# Personal study notes, not part of the submission
+_estudo/

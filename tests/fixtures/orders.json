@@ -1,0 +1,4 @@
+[
+  {"order_id": "ORD-1042", "status": "delivered", "delivered_on": "2026-12-01", "items": ["Headphones"]},
+  {"order_id": "ORD-2001", "status": "processing", "simulate_outage": true}
+]

@@ -1,1 +1,90 @@
-# novamart-assistant
+# NovaMart internal assistant
+
+An assistant for NovaMart store employees. It answers policy and product questions from company documents, citing the document for each fact; looks up live orders; and when it cannot answer, says so and opens a ticket for the operations team instead of guessing.
+
+Built on Claude (Anthropic API, Python SDK).
+
+## Setup
+
+```bash
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+export ANTHROPIC_API_KEY=...
+```
+
+```bash
+python -m assistant.cli --debug     # chat; --debug prints each tool call
+python -m eval.run_eval             # run the evaluation
+python -m pytest -q tests           # offline tests, no API key needed
+```
+
+## How it works
+
+```
+ Store employee (CLI)
+        │ question
+        ▼
+ ┌─────────────────────────────────────────┐
+ │ Agent: Claude + tool-use loop           │
+ │ answers only from tool results,         │
+ │ cites [doc-id], escalates when unsure   │
+ └──────┬──────────────┬──────────────┬────┘
+        ▼              ▼              ▼
+ search_policies  get_order_status  escalate_to_ops
+ BM25 over doc    mock order API    ticket for ops
+ sections         (orders.json)     (tickets.jsonl)
+```
+
+| File | Role |
+|---|---|
+| `assistant/agent.py` | System prompt and the tool-use loop; records every tool call in a trace |
+| `assistant/tools.py` | Tool definitions and their execution |
+| `assistant/retrieval.py` | Splits documents by section, BM25 keyword search |
+| `assistant/orders.py` | Mock order API: id normalisation, not-found and outage errors |
+| `eval/run_eval.py` | Evaluation: deterministic checks plus an LLM judge |
+
+## Key decisions
+
+- **One agent, three tools, no framework.** The problem is one employee asking one question. A hand-written loop is about 40 lines and records each tool call, which the evaluation grades.
+- **Search is a tool, not a pasted context.** Seven short documents would fit in the prompt. The tool is kept anyway because it is how this scales to NovaMart's real document base, and because the agent can only cite what search returned, so a citation can be checked.
+- **Keyword search (BM25), no embeddings.** It needs no vector store and no second API, and works at this size. Its weakness is synonyms ("refund" vs "merchandise reversal"); the agent compensates by searching again with other words. Production would use hybrid search (see the production note).
+- **Order ids: forgive the format, never the number.** `1042`, `#1042` and `id_1042` all find `ORD-1042`. A different number is never guessed: showing an employee the wrong customer's order is worse than asking them to check.
+- **Declining is an action, not just text.** The agent calls `escalate_to_ops`, so "did it decline?" is a fact in the trace, not a judgement about wording.
+
+## The idea beyond the brief: close the loop on "I don't know"
+
+An assistant that says "I don't know" leaves the employee where they started, with a customer waiting. Here the decline opens a ticket for operations with the question and what was already searched, and the employee gets a ticket id.
+
+That changes three things:
+1. **The employee** always leaves with a next step.
+2. **Operations** receives questions that are already triaged and documented, instead of a phone call.
+3. **The documents get better.** Tickets in the `policy_gap` category are a list of what store staff ask that the documentation does not cover. Reviewed weekly, they show where to write the next policy, and each fix shrinks the ticket queue. Today the ops team answers the same question many times; with this, they answer it once, in the document.
+
+Built: the tool and the ticket log. Not built: the weekly gap report and routing tickets into NovaMart's real ticketing system.
+
+## Evaluation
+
+Test questions live in `eval/cases.yaml`. They were written separately from the assistant, by someone who had not seen its prompt, so they test it rather than confirm it.
+
+Categories: policy, order, refusal (the answer is not in the documents), mixed (order and policy together), adversarial (a prompt injection planted in a document, pressure to answer from general knowledge).
+
+Each answer is graded twice:
+1. **Deterministic checks** on the trace: right tools, right order id, escalated or not, expected documents cited, and, for every case, no citation to a document that search never returned.
+2. **LLM judge** (a different, cheaper Claude model): is every claim supported by what the tools returned (*grounded*), and does it agree with the reference answer (*correct*)?
+
+Cases are split into `dev` (used while tuning the prompt) and `holdout` (only for the final score), so the score is not inflated by tuning against the test. `--runs 3` repeats each case to show flaky behaviour.
+
+**Results:** _to fill in after the first run: score by category, and what failed and why._
+
+## Assumptions
+
+- Users are store employees, not customers; answers are short because they are usually mid-conversation with a customer.
+- The order API returns the full order; in production, access would be restricted by store and role.
+- "Today" for date-based rules is the date in the order data; the mock does not model time zones.
+
+## With more time
+
+- Hybrid search (keyword plus embeddings) and a check of retrieval quality on its own, before the answer.
+- The weekly policy-gap report from the tickets.
+- Employee feedback (thumbs up/down) on each answer, feeding new eval cases.
+- A Slack or Teams front end, where store staff already are.
