@@ -83,7 +83,7 @@ Cases are split into `dev` (used while tuning the prompt) and `holdout` (only fo
 |---|---|---|
 | 1 | Baseline | 7/10 |
 | 2 | `read_document` tool; today's date in the prompt | 6/10, but every answer judged correct |
-| 3 | Judge sees the date; citation format; prompt against overreach | _to fill in_ |
+| 3 | Judge sees the date; citation format; prompt against overreach | **10/10** |
 
 What run 1 showed:
 - **Vocabulary mismatch (policy-01).** Search ranked the right document first, but the answer sat in a section titled "Retrospective accrual"; the employee asked about "adding points I forgot to scan". The agent did not find it and escalated. Fix: `read_document`.
@@ -94,7 +94,11 @@ What run 2 showed: the two fixes worked (right documents found, escalation right
 - **Two were real overreach by the small model:** adding a related rule while escalating and describing it wrongly, generalising a rule with "only", and promising the customer things the documents do not ("within two days"). Fix: the prompt says to state rules as worded and to promise nothing in the customer line beyond the answer.
 - **One citation check failed on a valid format** (`[gift-cards, Issuing cards]`). The checker now accepts a section after the document id.
 
-Holdout score, run once at the end: _to fill in_.
+Tuning stopped at run 3.
+
+**Holdout, run once after tuning stopped: 5/6.** The one failure (refusal-02, "are pets allowed at the pickup desk?") was a judge false negative: the agent correctly said the documents do not cover it and opened a ticket, and said which words it had searched for; the judge saw the search results but not the search words, so it could not verify that sentence. Same lesson as run 2: the judge must see everything the agent saw and did. The judge now sees each tool's input too. The holdout was not re-run after that fix, so 5/6 is the reported number.
+
+Each case ran once; `--runs 3` would show how stable these scores are, and is the next thing to run.
 
 ## Assumptions
 

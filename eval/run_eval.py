@@ -78,10 +78,11 @@ def deterministic_checks(case: dict, r: AgentResult) -> dict[str, bool]:
 
 
 def judge(client: anthropic.Anthropic, case: dict, r: AgentResult, today: date) -> Verdict:
-    # The judge sees everything the agent saw: its tool results and the date in its prompt.
+    # The judge sees everything the agent saw and did: the date in its prompt, each tool call
+    # with its input (e.g. the search words), and each result.
     evidence = "\n".join(
         [f"[system prompt] Today's date: {today.isoformat()}."]
-        + [f"[{c.name}] {c.result}" for c in r.trace]
+        + [f"[{c.name} {json.dumps(c.input)}] {c.result}" for c in r.trace]
     )
     response = client.beta.messages.parse(
         model=JUDGE_MODEL,
