@@ -6,17 +6,32 @@ Built on Claude (Anthropic API, Python SDK): Claude Haiku 5.5 answers, Claude So
 
 ## Setup
 
+Python 3.10 or later. macOS / Linux:
+
 ```bash
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 export ANTHROPIC_API_KEY=...
 ```
 
-```bash
-python -m assistant.cli --debug     # chat; --debug prints each tool call
-python -m eval.run_eval             # run the evaluation
-python -m pytest -q tests           # offline tests, no API key needed
+Windows (PowerShell):
+
+```powershell
+python -m venv .venv; .venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+$env:ANTHROPIC_API_KEY="..."
 ```
+
+Then:
+
+```bash
+python -m pytest -q tests                  # offline tests, no API key needed
+python -m assistant.cli --debug            # chat; --debug prints each tool call
+python -m eval.run_eval --split dev        # evaluation on the tuning cases
+python -m eval.run_eval --split holdout    # evaluation on the held-out cases
+```
+
+A full evaluation run (16 cases, agent plus judge) costs a few cents.
 
 ## How it works
 
