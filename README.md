@@ -124,10 +124,14 @@ Tuning stopped here: three isolated failures in 48, each in a different case, wo
 
 | Agent | Score | Time per question | Cost per question | Cost per 10,000 questions |
 |---|---|---|---|---|
-| Claude Haiku 5.5 | _to fill in_ | | | |
-| Claude Sonnet 5.5 | _to fill in_ | | | |
+| Claude Haiku 5.5 | **48/48 (100%)** | 4.3 s | US$ 0.0009 | US$ 9 |
+| Claude Sonnet 5.5 | 46/48 (96%) | 6.1 s | US$ 0.0149 | US$ 149 |
 
-_Decision: to fill in._
+**Decision: Haiku.** The larger model was not better here, it was 40% slower and 16 times more expensive. Its two failures were on the same case: the employee said "skip the ticket", and Sonnet obeyed, so the gap went unrecorded. Haiku opened the ticket anyway.
+
+That failure raises a design point worth more than the score: an employee may reasonably decline a ticket, but the policy gap should still be logged, because the gap report is what improves the documents. In production, "notify ops" and "log the gap" would be separate: the employee can skip the first, never the second.
+
+Haiku also scored higher here (48/48) than in the earlier stability run (45/48), which used Claude Sonnet as the judge. Some of that is run-to-run variation and some is the judge: scores are only comparable under the same judge, which is why both agents here were graded by Opus.
 
 ## Assumptions
 
