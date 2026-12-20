@@ -25,6 +25,21 @@ TOOLS = [
         },
     },
     {
+        "name": "read_document",
+        "description": (
+            "Read a whole policy document by its doc_id. Use it when search_policies found the "
+            "right document but the passages do not answer the question: policies often use formal "
+            "wording, so the answer can be in a section the search did not rank."
+        ),
+        "strict": True,
+        "input_schema": {
+            "type": "object",
+            "properties": {"doc_id": {"type": "string"}},
+            "required": ["doc_id"],
+            "additionalProperties": False,
+        },
+    },
+    {
         "name": "get_order_status",
         "description": (
             "Look up a customer order in the live order system: status, items, dates. "
@@ -70,6 +85,9 @@ class ToolRunner:
         try:
             if name == "search_policies":
                 return json.dumps(self.index.search(args["query"])), False
+            if name == "read_document":
+                text = self.index.read(args["doc_id"])
+                return (text, False) if text else (f"No document with id '{args['doc_id']}'.", True)
             if name == "get_order_status":
                 return json.dumps(self.orders.get_status(args["order_id"])), False
             if name == "escalate_to_ops":

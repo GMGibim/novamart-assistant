@@ -50,6 +50,11 @@ class PolicyIndex:
         # The section title is indexed with the text: "Electronics" in a heading should match.
         self.bm25 = BM25Okapi([tokenize(f"{p.section} {p.text}") for p in self.passages])
 
+    def read(self, doc_id: str) -> str | None:
+        """Whole document, for when search found the right file but not the right section."""
+        sections = [f"## {p.section}\n{p.text}" for p in self.passages if p.doc_id == doc_id]
+        return "\n\n".join(sections) or None
+
     def search(self, query: str, k: int = 4) -> list[dict]:
         scores = self.bm25.get_scores(tokenize(query))
         ranked = sorted(zip(scores, self.passages), key=lambda x: x[0], reverse=True)

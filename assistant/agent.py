@@ -8,6 +8,7 @@ import json
 import os
 import re
 from dataclasses import dataclass, field
+from datetime import date
 from pathlib import Path
 
 import anthropic
@@ -24,8 +25,11 @@ You are NovaMart's internal assistant for store employees. You answer questions 
 company policies, products and customer orders.
 
 How to answer:
-- Policy or product questions: call search_policies first, and answer only from the passages \
-it returns. Cite each fact with its doc_id in square brackets, like [returns-policy].
+- Policy or product questions: call search_policies first, and answer only from what the tools \
+return. Cite each fact with its doc_id in square brackets, like [returns-policy].
+- Policies use formal wording that differs from how staff talk. If the passages do not answer, \
+search again with other words, or read the most relevant document with read_document, before \
+deciding the answer is not there.
 - Order questions: call get_order_status. If a question needs both an order and a policy \
 (for example, "can this order still be returned?"), use both and show how they combine.
 - If the passages and the order system do not contain the answer, do not guess or fill the \
@@ -64,11 +68,15 @@ class AgentResult:
 
     @property
     def retrieved(self) -> set[str]:
-        """doc_ids the search tool actually returned during this turn."""
+        """doc_ids the agent actually saw during this turn (searched or read)."""
         ids = set()
         for call in self.trace:
-            if call.name == "search_policies" and not call.is_error:
+            if call.is_error:
+                continue
+            if call.name == "search_policies":
                 ids.update(p["doc_id"] for p in json.loads(call.result))
+            elif call.name == "read_document":
+                ids.add(call.input["doc_id"])
         return ids
 
     def called(self, name: str) -> list[ToolCall]:
@@ -76,9 +84,13 @@ class AgentResult:
 
 
 class Agent:
-    def __init__(self, data_dir: Path, tickets_path: Path, client: anthropic.Anthropic | None = None):
+    def __init__(self, data_dir: Path, tickets_path: Path, client: anthropic.Anthropic | None = None,
+                 today: date | None = None):
         self.client = client or anthropic.Anthropic()
         self.tools = ToolRunner(data_dir, tickets_path)
+        # Return windows are counted in days, so the agent must know today's date.
+        # The evaluation pins it, so date-based cases give the same verdict on any day.
+        self.system = f"{SYSTEM_PROMPT}\nToday's date: {(today or date.today()).isoformat()}."
 
     def ask(self, question: str, history: list | None = None) -> tuple[AgentResult, list]:
         """Answers one question. Returns the result and the updated conversation."""
@@ -89,7 +101,7 @@ class Agent:
             response = self.client.messages.create(
                 model=MODEL,
                 max_tokens=16000,
-                system=SYSTEM_PROMPT,
+                system=self.system,
                 tools=TOOLS,
                 messages=messages,
                 output_config={"effort": "medium"},

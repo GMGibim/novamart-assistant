@@ -18,7 +18,7 @@ import argparse
 import json
 import os
 from collections import defaultdict
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 
 import anthropic
@@ -105,6 +105,8 @@ def main() -> None:
     parser.add_argument("--split", choices=["dev", "holdout", "all"], default="all")
     parser.add_argument("--runs", type=int, default=1)
     parser.add_argument("--no-judge", action="store_true")
+    parser.add_argument("--today", type=date.fromisoformat, default=date(2026, 12, 19),
+                        help="date the agent is told it is; the test data is written for 2026-12-19")
     args = parser.parse_args()
 
     cases = yaml.safe_load(args.cases.read_text(encoding="utf-8"))
@@ -115,7 +117,7 @@ def main() -> None:
     out_dir.mkdir(exist_ok=True)
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
     client = anthropic.Anthropic()
-    agent = Agent(args.data, out_dir / f"tickets-{stamp}.jsonl", client)
+    agent = Agent(args.data, out_dir / f"tickets-{stamp}.jsonl", client, today=args.today)
 
     rows, by_category = [], defaultdict(list)
     for case in cases:
@@ -144,6 +146,17 @@ def main() -> None:
         print(f"  {category:<12} {sum(results)}/{len(results)}")
     total = [row["passed"] for row in rows]
     print(f"  {'TOTAL':<12} {sum(total)}/{len(total)}")
+
+    failures = [row for row in rows if not row["passed"]]
+    if failures:
+        print("\nFailures")
+    for row in failures:
+        tools = ", ".join(f"{t['tool']}({next(iter(t['input'].values()), '')})" for t in row["trace"]) or "none"
+        print(f"\n- {row['id']}: {row['question']}")
+        print(f"  tools:  {tools}")
+        print(f"  answer: {row['answer']}")
+        if row["judge_reasoning"]:
+            print(f"  judge:  {row['judge_reasoning']}")
 
     report = out_dir / f"run-{stamp}.json"
     report.write_text(json.dumps(rows, indent=2, ensure_ascii=False), encoding="utf-8")

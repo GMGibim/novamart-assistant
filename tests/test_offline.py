@@ -56,3 +56,20 @@ def test_loop_runs_tool_then_answers(tmp_path):
     result, _ = agent.ask("How long to return opened electronics?")
     assert [c.name for c in result.trace] == ["search_policies"]
     assert result.cited == {"sample-returns"} <= result.retrieved
+
+
+def test_read_document_returns_all_sections():
+    text = PolicyIndex(FIX / "docs").read("sample-returns")
+    assert "## Standard returns" in text and "## Electronics" in text
+    assert PolicyIndex(FIX / "docs").read("no-such-doc") is None
+
+
+def test_agent_is_told_the_date(tmp_path):
+    from datetime import date
+
+    data = tmp_path / "data"
+    data.mkdir()
+    (data / "docs").symlink_to(FIX / "docs")
+    (data / "orders.json").symlink_to(FIX / "orders.json")
+    agent = Agent(data, tmp_path / "t.jsonl", client=ScriptedClient([]), today=date(2026, 12, 19))
+    assert "Today's date: 2026-12-19." in agent.system

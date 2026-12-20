@@ -31,8 +31,8 @@ python -m pytest -q tests           # offline tests, no API key needed
  └──────┬──────────────┬──────────────┬────┘
         ▼              ▼              ▼
  search_policies  get_order_status  escalate_to_ops
- BM25 over doc    mock order API    ticket for ops
- sections         (orders.json)     (tickets.jsonl)
+ + read_document  mock order API    ticket for ops
+ BM25 by section  (orders.json)     (tickets.jsonl)
 ```
 
 | File | Role |
@@ -45,9 +45,9 @@ python -m pytest -q tests           # offline tests, no API key needed
 
 ## Key decisions
 
-- **One agent, three tools, no framework.** The problem is one employee asking one question. A hand-written loop is about 40 lines and records each tool call, which the evaluation grades.
+- **One agent, four small tools, no framework.** The problem is one employee asking one question. A hand-written loop is about 40 lines and records each tool call, which the evaluation grades.
 - **Search is a tool, not a pasted context.** Seven short documents would fit in the prompt. The tool is kept anyway because it is how this scales to NovaMart's real document base, and because the agent can only cite what search returned, so a citation can be checked.
-- **Keyword search (BM25), no embeddings.** It needs no vector store and no second API, and works at this size. Its weakness is synonyms ("refund" vs "merchandise reversal"); the agent compensates by searching again with other words. Production would use hybrid search (see the production note).
+- **Keyword search (BM25), no embeddings.** It needs no vector store and no second API, and works at this size. Its weakness is synonyms ("refund" vs "merchandise reversal"), and the evaluation hit it (see Results). The fix is the way a person looks things up: search to find the right document, then read the whole document (`read_document`) when the matching section uses other words. Policy documents are short, so this is cheap. Production would add hybrid search (see the production note).
 - **Order ids: forgive the format, never the number.** `1042`, `#1042` and `id_1042` all find `ORD-1042`. A different number is never guessed: showing an employee the wrong customer's order is worse than asking them to check.
 - **A small, fast model for the agent.** Each question is a short lookup with a clear rule, asked many times a day while a customer waits: speed and cost per question matter more than deep reasoning. The evaluation decides whether that holds; if one category keeps failing, the model is one setting to change.
 - **Declining is an action, not just text.** The agent calls `escalate_to_ops`, so "did it decline?" is a fact in the trace, not a judgement about wording.
@@ -77,7 +77,19 @@ Each answer is graded twice:
 
 Cases are split into `dev` (used while tuning the prompt) and `holdout` (only for the final score), so the score is not inflated by tuning against the test. `--runs 3` repeats each case to show flaky behaviour.
 
-**Results:** _to fill in after the first run: score by category, and what failed and why._
+**Results**
+
+| Run | Change | Dev score |
+|---|---|---|
+| 1 | Baseline | 7/10 |
+| 2 | `read_document` tool; today's date in the prompt | _to fill in_ |
+
+What run 1 showed:
+- **Vocabulary mismatch (policy-01).** Search ranked the right document first, but the answer sat in a section titled "Retrospective accrual"; the employee asked about "adding points I forgot to scan". The agent did not find it and escalated. Fix: `read_document`.
+- **The agent did not know the date (mixed-03).** "Is it too late to return?" needs today's date, and the prompt did not give one. Fix: the date goes in the prompt; the evaluation pins it to the date the test data was written for, so a date-based case gives the same verdict on any day.
+- **policy-04:** _to fill in._
+
+Holdout score, run once at the end: _to fill in_.
 
 ## Assumptions
 
