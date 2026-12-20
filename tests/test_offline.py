@@ -45,8 +45,10 @@ class ScriptedClient:
 
 def test_loop_runs_tool_then_answers(tmp_path):
     responses = [
-        NS(stop_reason="tool_use", content=[NS(type="tool_use", id="t1", name="search_policies", input={"query": "electronics return"})]),
-        NS(stop_reason="end_turn", content=[NS(type="text", text="15 days if opened [sample-returns].")]),
+        NS(stop_reason="tool_use", usage=NS(input_tokens=100, output_tokens=20),
+           content=[NS(type="tool_use", id="t1", name="search_policies", input={"query": "electronics return"})]),
+        NS(stop_reason="end_turn", usage=NS(input_tokens=300, output_tokens=40),
+           content=[NS(type="text", text="15 days if opened [sample-returns].")]),
     ]
     data = tmp_path / "data"
     data.mkdir()
@@ -56,6 +58,7 @@ def test_loop_runs_tool_then_answers(tmp_path):
     result, _ = agent.ask("How long to return opened electronics?")
     assert [c.name for c in result.trace] == ["search_policies"]
     assert result.cited == {"sample-returns"} <= result.retrieved
+    assert (result.input_tokens, result.output_tokens) == (400, 60)  # summed over both calls
 
 
 def test_read_document_returns_all_sections():

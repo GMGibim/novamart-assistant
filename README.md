@@ -120,6 +120,15 @@ Tuning stopped at run 3.
 
 Tuning stopped here: three isolated failures in 48, each in a different case, would be chasing noise.
 
+**Model choice, measured.** Same 16 cases, 3 runs each, both agents graded by the same judge (Claude Opus 5.5), so the only difference is the agent. Cost counts the agent only.
+
+| Agent | Score | Time per question | Cost per question | Cost per 10,000 questions |
+|---|---|---|---|---|
+| Claude Haiku 5.5 | _to fill in_ | | | |
+| Claude Sonnet 5.5 | _to fill in_ | | | |
+
+_Decision: to fill in._
+
 ## Assumptions
 
 - Users are store employees, not customers; answers are short because they are usually mid-conversation with a customer.

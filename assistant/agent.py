@@ -7,6 +7,7 @@ recorded in a trace. The evaluation grades that trace, not just the final text.
 import json
 import os
 import re
+import time
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
@@ -62,6 +63,10 @@ class AgentResult:
     answer: str
     trace: list[ToolCall] = field(default_factory=list)
     stop_reason: str = ""
+    model: str = MODEL
+    input_tokens: int = 0
+    output_tokens: int = 0  # includes thinking tokens, which are billed as output
+    seconds: float = 0.0  # wall-clock time to answer, tool calls included
 
     @property
     def cited(self) -> set[str]:
@@ -97,7 +102,13 @@ class Agent:
         """Answers one question. Returns the result and the updated conversation."""
         messages = list(history or []) + [{"role": "user", "content": question}]
         result = AgentResult(answer="")
+        started = time.monotonic()
+        try:
+            return self._loop(messages, result)
+        finally:
+            result.seconds = round(time.monotonic() - started, 2)
 
+    def _loop(self, messages: list, result: AgentResult) -> tuple[AgentResult, list]:
         for _ in range(MAX_STEPS):
             response = self.client.messages.create(
                 model=MODEL,
@@ -109,6 +120,8 @@ class Agent:
             )
             messages.append({"role": "assistant", "content": response.content})
             result.stop_reason = response.stop_reason
+            result.input_tokens += response.usage.input_tokens
+            result.output_tokens += response.usage.output_tokens
 
             if response.stop_reason == "refusal":
                 result.answer = "I can't help with that request."

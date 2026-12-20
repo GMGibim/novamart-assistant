@@ -32,6 +32,22 @@ from assistant.orders import digits
 ROOT = Path(__file__).resolve().parent.parent
 JUDGE_MODEL = os.environ.get("NOVAMART_JUDGE_MODEL", "claude-sonnet-5-5")
 
+# US$ per million tokens (input, output), Anthropic list prices as of Nov 2026 (Haiku: prompts
+# under 100K tokens); check current pricing before quoting. Used to report what the
+# agent costs per question; the judge's cost is not included, it is not paid in production.
+PRICES = {
+    "claude-haiku-5-5": (0.10, 0.50),
+    "claude-sonnet-5-5": (2.00, 10.00),
+    "claude-opus-5-5": (4.00, 20.00),
+}
+
+
+def cost(r: AgentResult) -> float | None:
+    if r.model not in PRICES:
+        return None
+    price_in, price_out = PRICES[r.model]
+    return (r.input_tokens * price_in + r.output_tokens * price_out) / 1_000_000
+
 JUDGE_PROMPT = """\
 You are grading an internal support assistant. Judge the ANSWER using only the EVIDENCE \
 (what the assistant's tools returned) and the REFERENCE (what a correct answer should say).
@@ -146,13 +162,25 @@ def main() -> None:
                 "question": case["question"], "answer": r.answer, "passed": passed,
                 "checks": checks, "judge_reasoning": judge_note,
                 "trace": [{"tool": c.name, "input": c.input, "is_error": c.is_error} for c in r.trace],
+                "model": r.model, "input_tokens": r.input_tokens, "output_tokens": r.output_tokens,
+                "cost_usd": cost(r), "seconds": r.seconds,
             })
 
     print("\nBy category")
     for category, results in sorted(by_category.items()):
         print(f"  {category:<12} {sum(results)}/{len(results)}")
     total = [row["passed"] for row in rows]
-    print(f"  {'TOTAL':<12} {sum(total)}/{len(total)}")
+    print(f"  {'TOTAL':<12} {sum(total)}/{len(total)}  ({sum(total) / len(total):.0%})")
+
+    n = len(rows)
+    costs = [row["cost_usd"] for row in rows if row["cost_usd"] is not None]
+    print(f"\nAgent {rows[0]['model']}, judge {JUDGE_MODEL if not args.no_judge else 'off'}")
+    print(f"  per question: {sum(row['seconds'] for row in rows) / n:.1f} s, "
+          f"{sum(row['input_tokens'] for row in rows) / n:,.0f} input + "
+          f"{sum(row['output_tokens'] for row in rows) / n:,.0f} output tokens"
+          + (f", US$ {sum(costs) / len(costs):.4f}" if costs else ""))
+    if costs:
+        print(f"  per 10,000 questions: US$ {sum(costs) / len(costs) * 10_000:,.2f}")
 
     failures = [row for row in rows if not row["passed"]]
     if failures:
