@@ -1,0 +1,171 @@
+[
+  {
+    "order_id": "ORD-4186",
+    "status": "in_transit",
+    "channel": "online",
+    "ordered_on": "2026-12-15",
+    "shipped_on": "2026-12-17",
+    "estimated_delivery": "2026-12-21",
+    "carrier_update": "Departed North Hub",
+    "payment_method": "bank_card",
+    "items": [
+      {
+        "name": "Flannel sheet set, queen",
+        "category": "bedding",
+        "quantity": 1
+      }
+    ]
+  },
+  {
+    "order_id": "ORD-72031",
+    "status": "delivered",
+    "channel": "online",
+    "ordered_on": "2026-11-27",
+    "delivered_on": "2026-12-03",
+    "payment_method": "bank_card",
+    "items": [
+      {
+        "name": "Studio 40 over-ear headphones",
+        "category": "electronics",
+        "quantity": 1
+      },
+      {
+        "name": "Canvas pouch",
+        "category": "accessories",
+        "quantity": 2
+      }
+    ]
+  },
+  {
+    "order_id": "ORD-3397",
+    "status": "collected",
+    "channel": "click_and_collect",
+    "ordered_on": "2026-11-15",
+    "ready_on": "2026-11-16",
+    "collected_on": "2026-11-19",
+    "payment_method": "gift_card",
+    "items": [
+      {
+        "name": "Cable-knit sweater, navy, M",
+        "category": "apparel",
+        "quantity": 1
+      }
+    ]
+  },
+  {
+    "order_id": "ORD-6804",
+    "status": "processing",
+    "channel": "online",
+    "ordered_on": "2026-12-18",
+    "payment_method": "bank_card",
+    "items": [
+      {
+        "name": "Desk lamp",
+        "category": "lighting",
+        "quantity": 1
+      }
+    ],
+    "simulate_outage": true
+  },
+  {
+    "order_id": "ORD-90512",
+    "status": "delivered",
+    "channel": "online",
+    "ordered_on": "2026-11-12",
+    "delivered_on": "2026-11-18",
+    "payment_method": "bank_card",
+    "items": [
+      {
+        "name": "Cotton bath towel",
+        "category": "bath",
+        "quantity": 4
+      }
+    ]
+  },
+  {
+    "order_id": "ORD-2608",
+    "status": "delivered",
+    "channel": "online",
+    "ordered_on": "2026-12-08",
+    "delivered_on": "2026-12-12",
+    "payment_method": "gift_card_and_bank_card",
+    "gift_card_amount_usd": 25,
+    "bank_card_amount_usd": 64,
+    "items": [
+      {
+        "name": "Oak shoe rack",
+        "category": "home_storage",
+        "quantity": 1
+      }
+    ]
+  },
+  {
+    "order_id": "ORD-5729",
+    "status": "ready_for_pickup",
+    "channel": "click_and_collect",
+    "ordered_on": "2026-12-16",
+    "ready_on": "2026-12-17",
+    "pickup_location": "Market St.",
+    "payment_method": "bank_card",
+    "items": [
+      {
+        "name": "Glass pitcher, 2 L",
+        "category": "kitchen",
+        "quantity": 1
+      }
+    ]
+  },
+  {
+    "order_id": "ORD-81203",
+    "status": "completed",
+    "channel": "store",
+    "ordered_on": "2026-12-10",
+    "purchased_on": "2026-12-10",
+    "payment_method": "cash",
+    "items": [
+      {
+        "name": "Crew socks 3pk",
+        "category": "apparel",
+        "quantity": 2
+      },
+      {
+        "name": "Travel mug",
+        "category": "kitchen",
+        "quantity": 1
+      }
+    ]
+  },
+  {
+    "order_id": "ORD-4490",
+    "status": "cancelled",
+    "channel": "click_and_collect",
+    "ordered_on": "2026-12-03",
+    "ready_on": "2026-12-04",
+    "cancelled_on": "2026-12-10",
+    "cancellation_reason": "Pickup hold expired",
+    "payment_method": "bank_card",
+    "refund_status": "issued",
+    "items": [
+      {
+        "name": "Kids' raincoat, yellow",
+        "category": "apparel",
+        "quantity": 1
+      }
+    ]
+  },
+  {
+    "order_id": "ORD-10387",
+    "status": "delivered",
+    "channel": "online",
+    "ordered_on": "2026-12-01",
+    "delivered_on": "2026-12-04",
+    "payment_method": "bank_card",
+    "items": [
+      {
+        "name": "NovaMart Mini tablet 64GB",
+        "category": "electronics",
+        "quantity": 1
+      }
+    ]
+  }
+]
