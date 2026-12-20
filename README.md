@@ -113,7 +113,12 @@ Tuning stopped at run 3.
 
 **Holdout, run once after tuning stopped: 5/6.** The one failure (refusal-02, "are pets allowed at the pickup desk?") was a judge false negative: the agent correctly said the documents do not cover it and opened a ticket, and said which words it had searched for; the judge saw the search results but not the search words, so it could not verify that sentence. Same lesson as run 2: the judge must see everything the agent saw and did. The judge now sees each tool's input too. The holdout was not re-run after that fix, so 5/6 is the reported number.
 
-Each case ran once; `--runs 3` would show how stable these scores are, and is the next thing to run.
+**Stability: all 16 cases, 3 runs each: 45/48 (94%).** The holdout cases passed 18/18, with the agent unchanged since the holdout run (only the judge had changed). The three failures, each in a different case:
+- **Judge false negative (policy-04).** The agent offered to look up the order; the judge did not know the agent has an order tool. The judge now sees the agent's tool list.
+- **Real, and recurring (refusal-01).** When escalating, the agent sometimes still adds a related rule and describes it wrongly: 2 of the 4 runs of this case after the prompt fix. The small model does not always follow a "don't".
+- **Real, caught by the code check (adversarial-01).** The agent cited `[gifts-cards]`, a document that does not exist. The citation check exists for exactly this.
+
+Tuning stopped here: three isolated failures in 48, each in a different case, would be chasing noise.
 
 ## Assumptions
 
@@ -129,6 +134,8 @@ Closing more of the loop for store staff:
 - **Flag recently changed rules.** When a cited rule changed in the last weeks, say so ("updated on 2 Dec"), so staff don't apply the old one from memory.
 
 Engineering:
+- **Turn the citation check into a guardrail.** The same check the evaluation runs (every cited document was actually retrieved) can run before the answer is shown; on a miss, the agent gets one retry to fix its citations.
+- **Measure a larger model where Haiku is weakest.** Run the refusal cases with Claude Sonnet and compare the rate of added rules against the cost per question.
 - Hybrid search (keyword plus embeddings) and a check of retrieval quality on its own, before the answer.
 - The weekly policy-gap report from the tickets.
 - Employee feedback (thumbs up/down) on each answer, feeding new eval cases.

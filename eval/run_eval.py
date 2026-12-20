@@ -26,6 +26,7 @@ import yaml
 from pydantic import BaseModel
 
 from assistant.agent import Agent, AgentResult
+from assistant.tools import TOOLS
 from assistant.orders import digits
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -78,10 +79,11 @@ def deterministic_checks(case: dict, r: AgentResult) -> dict[str, bool]:
 
 
 def judge(client: anthropic.Anthropic, case: dict, r: AgentResult, today: date) -> Verdict:
-    # The judge sees everything the agent saw and did: the date in its prompt, each tool call
-    # with its input (e.g. the search words), and each result.
+    # The judge sees everything the agent saw and did: the date in its prompt, the tools it can
+    # call, each tool call with its input (e.g. the search words), and each result.
     evidence = "\n".join(
-        [f"[system prompt] Today's date: {today.isoformat()}."]
+        [f"[system prompt] Today's date: {today.isoformat()}.",
+         "[system prompt] The assistant can call: " + "; ".join(f"{t['name']}: {t['description']}" for t in TOOLS)]
         + [f"[{c.name} {json.dumps(c.input)}] {c.result}" for c in r.trace]
     )
     response = client.beta.messages.parse(
