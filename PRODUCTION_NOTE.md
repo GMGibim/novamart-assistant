@@ -2,7 +2,9 @@
 
 ## 1. Platform
 
-> **DECISION PENDING.** The options are laid out in `_estudo/ESTUDO.md`, section 5. Write this after choosing.
+**Claude, contracted through NovaMart's existing cloud.** Assumed AWS, so Amazon Bedrock; Vertex AI or Microsoft Foundry if NovaMart runs on Google Cloud or Azure. Billing, identity and data residency then stay inside a contract and a security review NovaMart already has, which is usually the slowest part of an enterprise rollout. Claude because it does what this assistant depends on: calling tools reliably and saying "I don't know" instead of guessing, which the evaluation measures directly.
+
+The prototype calls the Anthropic API directly so anyone can run it with one key; moving to Bedrock changes the client class, not the agent. If NovaMart has no cloud contract, the direct API is the faster path. The final model choice is confirmed by running this evaluation set on the candidates: the small model held up on it here, which keeps the cost per question low.
 
 ## 2. Managed enterprise product or custom build
 
