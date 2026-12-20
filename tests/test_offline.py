@@ -40,7 +40,7 @@ class ScriptedClient:
     """Replays canned model responses so the loop can be tested offline."""
 
     def __init__(self, responses):
-        self.beta = NS(messages=NS(create=lambda **kw: responses.pop(0)))
+        self.messages = NS(create=lambda **kw: responses.pop(0))
 
 
 def test_loop_runs_tool_then_answers(tmp_path):

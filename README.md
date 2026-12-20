@@ -2,7 +2,7 @@
 
 An assistant for NovaMart store employees. It answers policy and product questions from company documents, citing the document for each fact; looks up live orders; and when it cannot answer, says so and opens a ticket for the operations team instead of guessing.
 
-Built on Claude (Anthropic API, Python SDK).
+Built on Claude (Anthropic API, Python SDK): Claude Haiku 5.5 answers, Claude Sonnet 5.5 grades the evaluation.
 
 ## Setup
 
@@ -49,6 +49,7 @@ python -m pytest -q tests           # offline tests, no API key needed
 - **Search is a tool, not a pasted context.** Seven short documents would fit in the prompt. The tool is kept anyway because it is how this scales to NovaMart's real document base, and because the agent can only cite what search returned, so a citation can be checked.
 - **Keyword search (BM25), no embeddings.** It needs no vector store and no second API, and works at this size. Its weakness is synonyms ("refund" vs "merchandise reversal"); the agent compensates by searching again with other words. Production would use hybrid search (see the production note).
 - **Order ids: forgive the format, never the number.** `1042`, `#1042` and `id_1042` all find `ORD-1042`. A different number is never guessed: showing an employee the wrong customer's order is worse than asking them to check.
+- **A small, fast model for the agent.** Each question is a short lookup with a clear rule, asked many times a day while a customer waits: speed and cost per question matter more than deep reasoning. The evaluation decides whether that holds; if one category keeps failing, the model is one setting to change.
 - **Declining is an action, not just text.** The agent calls `escalate_to_ops`, so "did it decline?" is a fact in the trace, not a judgement about wording.
 
 ## The idea beyond the brief: close the loop on "I don't know"
@@ -62,6 +63,8 @@ That changes three things:
 
 Built: the tool and the ticket log. Not built: the weekly gap report and routing tickets into NovaMart's real ticketing system.
 
+**A quick win alongside it: what to tell the customer.** When an answer changes what the employee says at the counter, the assistant ends with a "Tell the customer:" line, a sentence they can say as is. The employee gets the rule and the words, so the customer gets the same answer in every store.
+
 ## Evaluation
 
 Test questions live in `eval/cases.yaml`. They were written separately from the assistant, by someone who had not seen its prompt, so they test it rather than confirm it.
@@ -70,7 +73,7 @@ Categories: policy, order, refusal (the answer is not in the documents), mixed (
 
 Each answer is graded twice:
 1. **Deterministic checks** on the trace: right tools, right order id, escalated or not, expected documents cited, and, for every case, no citation to a document that search never returned.
-2. **LLM judge** (a different, cheaper Claude model): is every claim supported by what the tools returned (*grounded*), and does it agree with the reference answer (*correct*)?
+2. **LLM judge** (Claude Sonnet 5.5, a stronger model than the agent, so the grader is not grading its own work): is every claim supported by what the tools returned (*grounded*), and does it agree with the reference answer (*correct*)?
 
 Cases are split into `dev` (used while tuning the prompt) and `holdout` (only for the final score), so the score is not inflated by tuning against the test. `--runs 3` repeats each case to show flaky behaviour.
 
@@ -84,6 +87,12 @@ Cases are split into `dev` (used while tuning the prompt) and `holdout` (only fo
 
 ## With more time
 
+Closing more of the loop for store staff:
+- **Start the return, don't just explain it.** The assistant prepares the return or exchange in the order system and the employee confirms it with one click. Write access needs human confirmation and audit, which is why it is not in the prototype.
+- **Daily alert per store.** Each morning, the orders at that store that need attention (late, failed delivery, return window closing).
+- **Flag recently changed rules.** When a cited rule changed in the last weeks, say so ("updated on 2 Dec"), so staff don't apply the old one from memory.
+
+Engineering:
 - Hybrid search (keyword plus embeddings) and a check of retrieval quality on its own, before the answer.
 - The weekly policy-gap report from the tickets.
 - Employee feedback (thumbs up/down) on each answer, feeding new eval cases.
