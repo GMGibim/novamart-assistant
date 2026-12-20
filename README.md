@@ -82,12 +82,17 @@ Cases are split into `dev` (used while tuning the prompt) and `holdout` (only fo
 | Run | Change | Dev score |
 |---|---|---|
 | 1 | Baseline | 7/10 |
-| 2 | `read_document` tool; today's date in the prompt | _to fill in_ |
+| 2 | `read_document` tool; today's date in the prompt | 6/10, but every answer judged correct |
+| 3 | Judge sees the date; citation format; prompt against overreach | _to fill in_ |
 
 What run 1 showed:
 - **Vocabulary mismatch (policy-01).** Search ranked the right document first, but the answer sat in a section titled "Retrospective accrual"; the employee asked about "adding points I forgot to scan". The agent did not find it and escalated. Fix: `read_document`.
 - **The agent did not know the date (mixed-03).** "Is it too late to return?" needs today's date, and the prompt did not give one. Fix: the date goes in the prompt; the evaluation pins it to the date the test data was written for, so a date-based case gives the same verdict on any day.
-- **policy-04:** _to fill in._
+
+What run 2 showed: the two fixes worked (right documents found, escalation right in every case, every answer correct), and all four failures were on grounding.
+- **Two were the judge's fault, not the agent's.** The agent said "today is 19 Dec"; the judge did not see the date the agent was given and called it unsupported. A judge must see everything the agent saw. Fix: the date is part of the evidence the judge reads.
+- **Two were real overreach by the small model:** adding a related rule while escalating and describing it wrongly, generalising a rule with "only", and promising the customer things the documents do not ("within two days"). Fix: the prompt says to state rules as worded and to promise nothing in the customer line beyond the answer.
+- **One citation check failed on a valid format** (`[gift-cards, Issuing cards]`). The checker now accepts a section after the document id.
 
 Holdout score, run once at the end: _to fill in_.
 

@@ -77,8 +77,12 @@ def deterministic_checks(case: dict, r: AgentResult) -> dict[str, bool]:
     return checks
 
 
-def judge(client: anthropic.Anthropic, case: dict, r: AgentResult) -> Verdict:
-    evidence = "\n".join(f"[{c.name}] {c.result}" for c in r.trace) or "(no tools were called)"
+def judge(client: anthropic.Anthropic, case: dict, r: AgentResult, today: date) -> Verdict:
+    # The judge sees everything the agent saw: its tool results and the date in its prompt.
+    evidence = "\n".join(
+        [f"[system prompt] Today's date: {today.isoformat()}."]
+        + [f"[{c.name}] {c.result}" for c in r.trace]
+    )
     response = client.beta.messages.parse(
         model=JUDGE_MODEL,
         max_tokens=4000,
@@ -125,7 +129,7 @@ def main() -> None:
             r, _ = agent.ask(case["question"])
             checks = deterministic_checks(case, r)
             if not args.no_judge and case.get("reference"):
-                v = judge(client, case, r)
+                v = judge(client, case, r, args.today)
                 checks["judge_grounded"], checks["judge_correct"] = v.grounded, v.correct
                 judge_note = v.reasoning
             else:
