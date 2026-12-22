@@ -1,4 +1,4 @@
-"""The agent: one model, three tools, a hand-written tool-use loop.
+"""The agent: one model, four tools, a hand-written tool-use loop.
 
 The loop is written out (instead of the SDK's tool runner) so every tool call is
 recorded in a trace. The evaluation grades that trace, not just the final text.
@@ -94,9 +94,14 @@ class Agent:
                  today: date | None = None):
         self.client = client or anthropic.Anthropic()
         self.tools = ToolRunner(data_dir, tickets_path)
-        # Return windows are counted in days, so the agent must know today's date.
-        # The evaluation pins it, so date-based cases give the same verdict on any day.
-        self.system = f"{SYSTEM_PROMPT}\nToday's date: {(today or date.today()).isoformat()}."
+        self.today = today
+
+    @property
+    def system(self) -> str:
+        # Return windows are counted in days, so the agent must know today's date. It is read on
+        # each request, so a long-running process never uses yesterday's. The evaluation pins it,
+        # so date-based cases give the same verdict on any day.
+        return f"{SYSTEM_PROMPT}\nToday's date: {(self.today or date.today()).isoformat()}."
 
     def ask(self, question: str, history: list | None = None) -> tuple[AgentResult, list]:
         """Answers one question. Returns the result and the updated conversation."""

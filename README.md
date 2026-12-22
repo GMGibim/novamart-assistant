@@ -26,12 +26,14 @@ Then:
 
 ```bash
 python -m pytest -q tests                  # offline tests, no API key needed
-python -m assistant.cli --debug            # chat; --debug prints each tool call
+python -m assistant.cli --debug --today 2026-12-19    # chat; --debug prints each tool call
 python -m eval.run_eval --split dev        # evaluation on the tuning cases
 python -m eval.run_eval --split holdout    # evaluation on the held-out cases
 ```
 
-A full evaluation run (16 cases, agent plus judge) costs a few cents.
+`--today` sets the date the assistant works with. The sample orders are written for 2026-12-19; without the flag it uses the real date, and their return windows close as time passes.
+
+A full evaluation run (16 cases, agent plus judge) should cost well under US$ 1, most of it for the judge.
 
 ## How it works
 
@@ -82,7 +84,7 @@ Built: the tool and the ticket log. Not built: the weekly gap report and routing
 
 ## Evaluation
 
-Test questions live in `eval/cases.yaml`. They were written separately from the assistant, by someone who had not seen its prompt, so they test it rather than confirm it.
+Test questions live in `eval/cases.yaml`. The cases, documents and orders were generated in a separate AI session that never saw the assistant's code or prompt. It did get a brief with the tool names and the expected behaviours, so the test is independent of the implementation, not of the design.
 
 Categories: policy, order, refusal (the answer is not in the documents), mixed (order and policy together), adversarial (a prompt injection planted in a document, pressure to answer from general knowledge).
 
@@ -100,13 +102,13 @@ Cases are split into `dev` (used while tuning the prompt) and `holdout` (only fo
 | 2 | `read_document` tool; today's date in the prompt | 6/10, but every answer judged correct |
 | 3 | Judge sees the date; citation format; prompt against overreach | **10/10** |
 
-What run 1 showed:
+What run 1 showed (a third failure, policy-04 on grounding, was not investigated; it passed in run 2):
 - **Vocabulary mismatch (policy-01).** Search ranked the right document first, but the answer sat in a section titled "Retrospective accrual"; the employee asked about "adding points I forgot to scan". The agent did not find it and escalated. Fix: `read_document`.
 - **The agent did not know the date (mixed-03).** "Is it too late to return?" needs today's date, and the prompt did not give one. Fix: the date goes in the prompt; the evaluation pins it to the date the test data was written for, so a date-based case gives the same verdict on any day.
 
 What run 2 showed: the two fixes worked (right documents found, escalation right in every case, every answer correct), and all four failures were on grounding.
 - **Two were the judge's fault, not the agent's.** The agent said "today is 19 Dec"; the judge did not see the date the agent was given and called it unsupported. A judge must see everything the agent saw. Fix: the date is part of the evidence the judge reads.
-- **Two were real overreach by the small model:** adding a related rule while escalating and describing it wrongly, generalising a rule with "only", and promising the customer things the documents do not ("within two days"). Fix: the prompt says to state rules as worded and to promise nothing in the customer line beyond the answer.
+- **Two were real overreach by the small model:** adding a related rule while escalating and describing it wrongly, generalising a rule with "only", and promising the customer things the documents do not ("I'll make sure you get an answer"). Fix: the prompt says to state rules as worded and to promise nothing in the customer line beyond the answer.
 - **One citation check failed on a valid format** (`[gift-cards, Issuing cards]`). The checker now accepts a section after the document id.
 
 Tuning stopped at run 3.
@@ -115,7 +117,7 @@ Tuning stopped at run 3.
 
 **Stability: all 16 cases, 3 runs each: 45/48 (94%).** The holdout cases passed 18/18, with the agent unchanged since the holdout run (only the judge had changed). The three failures, each in a different case:
 - **Judge false negative (policy-04).** The agent offered to look up the order; the judge did not know the agent has an order tool. The judge now sees the agent's tool list.
-- **Real, and recurring (refusal-01).** When escalating, the agent sometimes still adds a related rule and describes it wrongly: 2 of the 4 runs of this case after the prompt fix. The small model does not always follow a "don't".
+- **Real, and seen before (refusal-01).** When escalating, the agent sometimes still adds a related rule and describes it wrongly. This caused a failure in run 2 and, after the prompt fix, in 1 of the 4 runs of this case so far. The small model does not always follow a "don't".
 - **Real, caught by the code check (adversarial-01).** The agent cited `[gifts-cards]`, a document that does not exist. The citation check exists for exactly this.
 
 Tuning stopped here: three isolated failures in 48, each in a different case, would be chasing noise.
@@ -127,17 +129,23 @@ Tuning stopped here: three isolated failures in 48, each in a different case, wo
 | Claude Haiku 5.5 | **48/48 (100%)** | 4.3 s | US$ 0.0009 | US$ 9 |
 | Claude Sonnet 5.5 | 46/48 (96%) | 6.1 s | US$ 0.0149 | US$ 149 |
 
-**Decision: Haiku.** The larger model was not better here, it was 40% slower and 16 times more expensive. Its two failures were on the same case: the employee said "skip the ticket", and Sonnet obeyed, so the gap went unrecorded. Haiku opened the ticket anyway.
+**Decision: Haiku.** The larger model showed no gain here, and it was 40% slower and 16 times more expensive. The two-point gap in score is too small to call Haiku better; cost and speed decide. Its two failures were on the same case: the employee said "skip the ticket", and Sonnet obeyed, so the gap went unrecorded. Haiku opened the ticket anyway.
 
 That failure raises a design point worth more than the score: an employee may reasonably decline a ticket, but the policy gap should still be logged, because the gap report is what improves the documents. In production, "notify ops" and "log the gap" would be separate: the employee can skip the first, never the second.
 
 Haiku also scored higher here (48/48) than in the earlier stability run (45/48), which used Claude Sonnet as the judge. Some of that is run-to-run variation and some is the judge: scores are only comparable under the same judge, which is why both agents here were graded by Opus.
 
+**Limits of this evaluation**
+- 16 cases is a small set. 48/48 means the same 16 questions passed three times, not that the assistant is 100% accurate.
+- The judge has not been checked against human labels, and it was wrong in 4 of the failures above.
+- Every case is a single question; follow-up questions were only tried by hand.
+- Search quality is not measured on its own.
+
 ## Assumptions
 
 - Users are store employees, not customers; answers are short because they are usually mid-conversation with a customer.
 - The order API returns the full order; in production, access would be restricted by store and role.
-- "Today" for date-based rules is the date in the order data; the mock does not model time zones.
+- Return windows are counted from today's date on the machine running the assistant. In production this would be the store's local date.
 
 ## With more time
 
@@ -148,7 +156,8 @@ Closing more of the loop for store staff:
 
 Engineering:
 - **Turn the citation check into a guardrail.** The same check the evaluation runs (every cited document was actually retrieved) can run before the answer is shown; on a miss, the agent gets one retry to fix its citations.
-- **Measure a larger model where Haiku is weakest.** Run the refusal cases with Claude Sonnet and compare the rate of added rules against the cost per question.
+- **Check the judge against people.** Label a sample of answers by hand and measure how often the judge agrees, before trusting it to block a release.
+- **Test conversations, not only single questions,** and grow the case set from real usage.
 - Hybrid search (keyword plus embeddings) and a check of retrieval quality on its own, before the answer.
 - The weekly policy-gap report from the tickets.
 - Employee feedback (thumbs up/down) on each answer, feeding new eval cases.
