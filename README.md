@@ -137,9 +137,18 @@ That failure raises a design point worth more than the score: an employee may re
 
 Haiku also scored higher here (48/48) than in the earlier stability run (45/48), which used Claude Sonnet as the judge. Some of that is run-to-run variation and some is the judge: scores are only comparable under the same judge, which is why both agents here were graded by Opus.
 
+**Testing the judge.** Only failures were being read, so a wrong answer the judge accepted would have gone unnoticed. `eval/check_judge.py` gives the judge (Claude Sonnet 5.5) answers with a planted error, on real tool results, 3 runs each:
+
+| | Result |
+|---|---|
+| Planted errors rejected (8 answers) | 24/24 |
+| Good answers accepted (4 answers) | 12/12 |
+
+The two criteria earn their place. When a correct answer carried one invented step or a stretched rule, the judge still marked it *correct* in 5 of 6 runs; only *grounded* caught it.
+
 **Limits of this evaluation**
 - 16 cases is a small set. 48/48 means the same 16 questions passed three times, not that the assistant is 100% accurate.
-- The judge has not been checked against human labels, and it was wrong in 4 of the failures above. Only failures were read, so a wrong answer the judge let through would have gone unnoticed. `eval/check_judge.py` tests for that with planted errors, but only covers the kinds of error I thought of.
+- The judge has not been checked against human labels, and it was wrong in 4 of the failures above. The planted errors only cover the kinds I thought of, and only the Sonnet judge was tested, not the Opus one used in the model comparison.
 - Every case is a single question; follow-up questions were only tried by hand.
 - Search quality is not measured on its own.
 
