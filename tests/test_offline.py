@@ -76,3 +76,17 @@ def test_agent_is_told_the_date(tmp_path):
     (data / "orders.json").symlink_to(FIX / "orders.json")
     agent = Agent(data, tmp_path / "t.jsonl", client=ScriptedClient([]), today=date(2026, 12, 19))
     assert "Today's date: 2026-12-19." in agent.system
+
+
+def test_planted_judge_cases_carry_real_evidence(tmp_path):
+    from assistant.tools import ToolRunner
+    from eval.check_judge import ROOT, build_result, load
+
+    planted_cases, cases = load()
+    tools = ToolRunner(ROOT / "data", tmp_path / "t.jsonl")
+    assert {p["good"] for p in planted_cases} == {True, False}
+    for planted in planted_cases:
+        assert planted["case"] in cases
+        r = build_result(planted, tools)
+        assert not any(c.is_error for c in r.trace) and "{ticket}" not in r.answer
+        assert r.cited <= r.retrieved  # a wrong source would be caught by code, not by the judge

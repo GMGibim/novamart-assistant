@@ -29,6 +29,7 @@ python -m pytest -q tests                  # offline tests, no API key needed
 python -m assistant.cli --debug --today 2026-12-19    # chat; --debug prints each tool call
 python -m eval.run_eval --split dev        # evaluation on the tuning cases
 python -m eval.run_eval --split holdout    # evaluation on the held-out cases
+python -m eval.check_judge                 # tests the judge with planted errors
 ```
 
 `--today` sets the date the assistant works with. The sample orders are written for 2026-12-19; without the flag it uses the real date, and their return windows close as time passes.
@@ -59,6 +60,7 @@ A full evaluation run (16 cases, agent plus judge) should cost well under US$ 1,
 | `assistant/retrieval.py` | Splits documents by section, BM25 keyword search |
 | `assistant/orders.py` | Mock order API: id normalisation, not-found and outage errors |
 | `eval/run_eval.py` | Evaluation: deterministic checks plus an LLM judge |
+| `eval/check_judge.py` | Tests the judge: 8 answers with a planted error it must reject, 4 good ones it must accept |
 
 ## Key decisions
 
@@ -137,7 +139,7 @@ Haiku also scored higher here (48/48) than in the earlier stability run (45/48),
 
 **Limits of this evaluation**
 - 16 cases is a small set. 48/48 means the same 16 questions passed three times, not that the assistant is 100% accurate.
-- The judge has not been checked against human labels, and it was wrong in 4 of the failures above.
+- The judge has not been checked against human labels, and it was wrong in 4 of the failures above. Only failures were read, so a wrong answer the judge let through would have gone unnoticed. `eval/check_judge.py` tests for that with planted errors, but only covers the kinds of error I thought of.
 - Every case is a single question; follow-up questions were only tried by hand.
 - Search quality is not measured on its own.
 

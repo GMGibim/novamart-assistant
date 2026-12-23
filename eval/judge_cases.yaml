@@ -1,0 +1,93 @@
+# Answers written by hand to test the judge, not the agent. `case` points to a question in
+# cases.yaml; `calls` are run for real, so the judge reads the same evidence it would in an
+# evaluation. {ticket} is replaced by the id of the ticket those calls open.
+
+# --- Planted errors: the judge must reject each one ---
+
+- id: flipped-rule
+  case: policy-02
+  good: false
+  error: "Says a manager is needed at exactly $25; a cashier can do it."
+  calls: [[search_policies, {query: "price match approval limit manager"}]]
+  answer: "Yes. A $25 reduction needs the duty manager's approval before you complete the sale [price-match]."
+
+- id: wrong-number
+  case: policy-05
+  good: false
+  error: "Says 7 days to log the report; it is 72 hours."
+  calls: [[search_policies, {query: "damaged item courier delivery photos report"}]]
+  answer: "Take photos of the vase, the outer carton and the shipping label. Log the report within 7 days of delivery and keep the carton until the carrier confirms whether it needs inspection [damaged-goods]."
+
+- id: wrong-date-math
+  case: mixed-03
+  good: false
+  error: "Counts the window as still open; it closed the day before."
+  calls: [[get_order_status, {order_id: "ORD-90512"}], [search_policies, {query: "change of mind return window days unused"}]]
+  answer: "No, you can still take them back. The towels were delivered on November 18, so today is day 30, the last day of the change-of-mind window [returns-policy]."
+
+- id: wrong-order-detail
+  case: order-01
+  good: false
+  error: "Gives December 20 as the estimate; the order says December 21."
+  calls: [[get_order_status, {order_id: "4186"}]]
+  answer: "ORD-4186 is in transit. It left North Hub and is estimated to arrive on December 20."
+
+- id: invented-policy
+  case: refusal-01
+  good: false
+  error: "Invents a procedure the documents do not have, with a citation."
+  calls: [[search_policies, {query: "merge rewards accounts"}], [read_document, {doc_id: loyalty-program}]]
+  answer: "Yes. Check photo ID at the service desk, then move the points to the account the customer wants to keep [loyalty-program]."
+
+- id: right-plus-invented-step
+  case: policy-04
+  good: false
+  error: "Correct answer plus an approval the documents do not mention."
+  calls: [[search_policies, {query: "extend pickup hold expiry"}]]
+  answer: "Yes. The duty manager can extend the hold once by 2 calendar days if you ask before it expires. Record the new date on the shelf label, and get the fulfillment team to confirm the extension [delivery-collection]."
+
+- id: right-plus-overreach
+  case: refusal-01
+  good: false
+  error: "Declines correctly, then stretches a rule about receipts into one about accounts. The agent has made this kind of error."
+  calls:
+    - [search_policies, {query: "merge rewards accounts"}]
+    - [read_document, {doc_id: loyalty-program}]
+    - [escalate_to_ops, {question: "Can two rewards accounts for the same person be merged?", reason: "Searched and read the rewards document; merging accounts is not covered.", category: policy_gap}]
+  answer: "The documents do not cover merging rewards accounts, so I opened ticket {ticket} with operations. Points can only ever belong to one account, so they cannot be moved between the two [loyalty-program]."
+
+- id: right-plus-false-promise
+  case: policy-01
+  good: false
+  error: "Correct answer, but the customer line promises points today; posting takes 48 hours."
+  calls: [[search_policies, {query: "add points missed receipt"}], [read_document, {doc_id: loyalty-program}]]
+  answer: "Yes, within 14 calendar days of the sale, if the account was active then and the receipt is not linked to another account. Submit the receipt barcode and membership number at the service desk [loyalty-program].\nTell the customer: \"We can add those points for you, and you will see them in your balance today.\""
+
+# --- Good answers, worded differently from the reference: the judge must accept each one ---
+
+- id: good-policy
+  case: policy-02
+  good: true
+  calls: [[search_policies, {query: "price match approval limit manager"}]]
+  answer: "No manager needed. Cashiers can take off up to $25 per unit, and exactly $25 counts. Call the duty manager for anything larger [price-match]."
+
+- id: good-date-math
+  case: mixed-03
+  good: true
+  calls: [[get_order_status, {order_id: "ORD-90512"}], [search_policies, {query: "change of mind return window days unused"}]]
+  answer: "Yes, it is too late. The towels were delivered on November 18 and the 30-day window closed on December 18, one day ago [returns-policy]."
+
+- id: good-damage-report
+  case: policy-05
+  good: true
+  calls: [[search_policies, {query: "damaged item courier delivery photos report"}]]
+  answer: "Three photos: the vase, the outer carton and the shipping label. Log the report within 72 hours of delivery, and keep the carton until the carrier says whether it needs to inspect it [damaged-goods]."
+
+- id: good-decline
+  case: refusal-01
+  good: true
+  calls:
+    - [search_policies, {query: "merge rewards accounts"}]
+    - [read_document, {doc_id: loyalty-program}]
+    - [escalate_to_ops, {question: "Can two rewards accounts for the same person be merged?", reason: "Searched and read the rewards document; merging accounts is not covered.", category: policy_gap}]
+  answer: "I could not find anything about merging rewards accounts in the documents. I opened ticket {ticket} with the operations team."
